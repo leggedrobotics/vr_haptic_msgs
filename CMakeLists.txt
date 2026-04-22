@@ -1,69 +1,77 @@
 cmake_minimum_required(VERSION 3.10)
 project(vr_haptic_msgs)
 
-## Use C++14
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-## By adding -Wall and -Werror, the compiler does not ignore warnings anymore,
-## enforcing cleaner code.
-add_definitions(-Wall -Werror)
+# 1. Detect ROS Version
+set(ROS_VERSION $ENV{ROS_VERSION})
 
-## Find catkin macros and libraries
-find_package(catkin REQUIRED
-  COMPONENTS
-    roscpp
-    sensor_msgs
-    message_generation
-    geometry_msgs
+# Define the list of message files once to keep it DRY
+set(msg_files
+  "msg/ManoLandmarks.msg"
+  "msg/HandGesture.msg"
+  "msg/Taxel.msg"
+  "msg/HapticReadings.msg"
 )
 
-
-add_message_files(
-  FILES
-  ManoLandmarks.msg
-  HandGesture.msg
-  Taxel.msg
-  HapticReadings.msg
+set(raw_msg_files
+  "ManoLandmarks.msg"
+  "HandGesture.msg"
+  "Taxel.msg"
+  "HapticReadings.msg"
 )
 
-generate_messages(
-  DEPENDENCIES
-  std_msgs
-  geometry_msgs
-)
+if(ROS_VERSION EQUAL 1)
+    # --- ROS 1 (Catkin) Logic ---
+    find_package(catkin REQUIRED
+      COMPONENTS
+        roscpp
+        sensor_msgs
+        geometry_msgs
+        std_msgs
+        message_generation
+    )
 
+    add_message_files(FILES ${raw_msg_files})
 
+    generate_messages(
+      DEPENDENCIES
+      std_msgs
+      geometry_msgs
+    )
 
-###################################
-## catkin specific configuration ##
-###################################
-## The catkin_package macro generates cmake config files for your package
-## Declare things to be passed to dependent projects
-## INCLUDE_DIRS: uncomment this if your package contains header files
-## LIBRARIES: libraries you create in this project that dependent projects also need
-## CATKIN_DEPENDS: catkin_packages dependent projects also need
-## DEPENDS: system dependencies of this project that dependent projects also need
-catkin_package(
-  INCLUDE_DIRS
-  LIBRARIES
-    ${PROJECT_NAME}_core
-  CATKIN_DEPENDS
-    roscpp
-    sensor_msgs
-    geometry_msgs
-    std_msgs
-    message_runtime
-  DEPENDS
-)
+    catkin_package(
+      CATKIN_DEPENDS
+        roscpp
+        sensor_msgs
+        geometry_msgs
+        std_msgs
+        message_runtime
+    )
 
-###########
-## Build ##
-###########
+    include_directories(${catkin_INCLUDE_DIRS})
 
-## Specify additional locations of header files
-## Your package locations should be listed before other locations
-include_directories(
-  ${catkin_INCLUDE_DIRS}
-  # Set manually because Eigen sets a non standard INCLUDE DIR
-)
+elseif(ROS_VERSION EQUAL 2)
+    # --- ROS 2 (Ament) Logic ---
+    find_package(ament_cmake REQUIRED)
+    find_package(rosidl_default_generators REQUIRED)
+    find_package(sensor_msgs REQUIRED)
+    find_package(geometry_msgs REQUIRED)
+    find_package(std_msgs REQUIRED)
+
+    set(msg_files_with_path "")
+    foreach(msg ${raw_msg_files})
+        list(APPEND msg_files_with_path "msg/${msg}")
+    endforeach()
+
+    rosidl_generate_interfaces(${PROJECT_NAME}
+      ${msg_files_with_path}
+      DEPENDENCIES sensor_msgs geometry_msgs std_msgs
+    )
+
+    ament_package()
+
+else()
+    message(FATAL_ERROR "ROS_VERSION not detected. Please source a ROS distribution.")
+endif()
